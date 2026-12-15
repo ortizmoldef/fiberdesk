@@ -1,78 +1,127 @@
-
 import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import {
+  Observable,
+  map,
+  switchMap,
+  tap,
+  catchError,
+  throwError,
+  of,
+  finalize,
+} from 'rxjs';
 
 import { User, UserRole } from '../../shared/models/user.model';
-import {
-  Permission,
-  ROLE_PERMISSIONS,
-} from '../../shared/models/permission.model';
-import { UserService } from './user.service';
+import { Permission } from '../../shared/models/permission.model';
+import { environment } from '../../../environments/environment';
+
+interface LoginResponse {
+  token: string;
+  tokenType: string;
+  expiresIn: number;
+  refreshToken: string;
+  refreshExpiresIn: number;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    createdAt: string;
+    company: {
+      companyId: number;
+      role: {
+        slug: string;
+      };
+      active: boolean;
+    };
+  };
+}
+
+interface CurrentUserResponse {
+  user: LoginResponse['user'];
+  permissions: string[];
+}
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private readonly tokenKey = 'fiberdesk_token';
+  private readonly refreshTokenKey = 'fiberdesk_refresh_token';
   private readonly userKey = 'fiberdesk_user';
+  private readonly permissionsKey = 'fiberdesk_permissions';
+
+  private readonly apiUrl = `${environment.apiUrl}/auth`;
+
+  private permissions: string[] = [];
 
   constructor(
+    private http: HttpClient,
     private router: Router,
-    private userService: UserService,
-  ) {}
-
-  /**
-   * Inicia sesión con las credenciales del usuario.
-   * Autenticación provisional para desarrollo.
-   */
-  login(email: string, password: string): boolean {
-    if (
-      typeof localStorage === 'undefined' ||
-      typeof email !== 'string' ||
-      typeof password !== 'string' ||
-      !email.trim() ||
-      !password
-    ) {
-      return false;
-    }
-
-    // Eliminamos cualquier sesión anterior antes de validar.
-    this.clearSession();
-
-    const user = this.userService.authenticate(email, password);
-
-    if (!user || !this.isValidUser(user)) {
-      return false;
-    }
-
-    try {
-      localStorage.setItem(this.tokenKey, 'development-token');
-      localStorage.setItem(this.userKey, JSON.stringify(user));
-
-      return true;
-    } catch {
-      // Si el almacenamiento falla, no dejamos una sesión parcial.
-      this.clearSession();
-      return false;
-    }
+  ) {
+    this.loadPermissions();
   }
 
-  /**
-   * Devuelve el token provisional de la sesión.
-   */
+  login(email: string, password: string): Observable<User> {
+    this.clearSession();
+
+    return this.http
+      .post<LoginResponse>(`${this.apiUrl}/login`, {
+        email: email.trim(),
+        password,
+      })
+      .pipe(
+        tap((response) => {
+          localStorage.setItem(this.tokenKey, response.token);
+          localStorage.setItem(
+            this.refreshTokenKey,
+            response.refreshToken,
+          );
+        }),
+        switchMap(() => this.loadCurrentUser()),
+        catchError((error) => {
+          this.clearSession();
+          return throwError(() => error);
+        }),
+      );
+  }
+
+  loadCurrentUser(): Observable<User> {
+    return this.http
+      .get<CurrentUserResponse>(`${this.apiUrl}/me`)
+      .pipe(
+        map((response) => {
+          const user = this.mapUser(response.user);
+
+          this.permissions = response.permissions ?? [];
+
+          localStorage.setItem(this.userKey, JSON.stringify(user));
+          localStorage.setItem(
+            this.permissionsKey,
+            JSON.stringify(this.permissions),
+          );
+
+          return user;
+        }),
+      );
+  }
+
   getToken(): string | null {
     if (typeof localStorage === 'undefined') {
       return null;
     }
 
-    const token = localStorage.getItem(this.tokenKey);
-
-    return token === 'development-token' ? token : null;
+    return localStorage.getItem(this.tokenKey);
   }
 
-  /**
-   * Devuelve el usuario actual y sincroniza sus datos.
-   */
+  getRefreshToken(): string | null {
+    if (typeof localStorage === 'undefined') {
+      return null;
+    }
+
+    return localStorage.getItem(this.refreshTokenKey);
+  }
+
   getCurrentUser(): User | null {
     if (typeof localStorage === 'undefined') {
       return null;
@@ -81,126 +130,120 @@ export class AuthService {
     const token = this.getToken();
     const storedUser = localStorage.getItem(this.userKey);
 
-    // El token y los datos de usuario deben existir juntos.
     if (!token || !storedUser) {
-      this.clearSession();
       return null;
     }
 
     try {
-      const sessionUser: unknown = JSON.parse(storedUser);
+      const user: unknown = JSON.parse(storedUser);
 
-      if (!this.isValidUser(sessionUser)) {
+      if (!this.isValidUser(user)) {
         this.clearSession();
         return null;
       }
 
-      const currentUser = this.userService.getUserById(
-        sessionUser.id,
-      );
-
-      // La cuenta debe seguir existiendo y estar activa.
-      if (!currentUser || !currentUser.active) {
-        this.clearSession();
-        return null;
-      }
-
-      // Los datos actuales de UserService son la referencia.
-      if (
-        JSON.stringify(sessionUser) !==
-        JSON.stringify(currentUser)
-      ) {
-        localStorage.setItem(
-          this.userKey,
-          JSON.stringify(currentUser),
-        );
-      }
-
-      return currentUser;
+      return user;
     } catch {
       this.clearSession();
       return null;
     }
   }
 
-  /**
-   * Comprueba si existe una sesión local válida.
-   */
   isAuthenticated(): boolean {
-    return this.getCurrentUser() !== null;
+    return this.getToken() !== null;
   }
 
-  /**
-   * Comprueba el rol del usuario actual.
-   */
   hasRole(role: UserRole): boolean {
     return this.getCurrentUser()?.role === role;
   }
 
-  /**
-   * Comprueba los permisos del usuario actual.
-   */
   hasPermission(permission: Permission): boolean {
-    const user = this.getCurrentUser();
-
-    if (!user) {
-      return false;
-    }
-
-    return (
-      ROLE_PERMISSIONS[user.role]?.includes(permission) ?? false
-    );
+    return this.permissions.includes(permission);
   }
 
-  /**
-   * Valida la estructura básica de un usuario.
-   */
+  private mapUser(user: LoginResponse['user']): User {
+    const roleMap: Record<string, UserRole> = {
+      admin: 'admin',
+      supervisor: 'supervisor',
+      technician: 'technician',
+    };
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: roleMap[user.company.role.slug] ?? 'technician',
+      active: user.company.active,
+      createdAt: user.createdAt,
+    };
+  }
+
   private isValidUser(value: unknown): value is User {
-    if (
-      typeof value !== 'object' ||
-      value === null
-    ) {
+    if (typeof value !== 'object' || value === null) {
       return false;
     }
 
     const user = value as Partial<User>;
 
-    const validRoles: UserRole[] = [
-      'admin',
-      'technician',
-      'supervisor',
-    ];
-
     return (
       Number.isInteger(user.id) &&
-      Number(user.id) > 0 &&
       typeof user.name === 'string' &&
-      user.name.trim().length > 0 &&
       typeof user.email === 'string' &&
-      user.email.trim().length > 0 &&
-      validRoles.includes(user.role as UserRole) &&
+      ['admin', 'supervisor', 'technician'].includes(
+        user.role as string,
+      ) &&
       typeof user.active === 'boolean' &&
       typeof user.createdAt === 'string'
     );
   }
 
-  /**
-   * Elimina los datos locales de la sesión.
-   */
+  private loadPermissions(): void {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem(this.permissionsKey) ?? '[]',
+      );
+
+      this.permissions = Array.isArray(stored) ? stored : [];
+    } catch {
+      this.permissions = [];
+    }
+  }
+
   private clearSession(): void {
     if (typeof localStorage === 'undefined') {
       return;
     }
 
     localStorage.removeItem(this.tokenKey);
+    localStorage.removeItem(this.refreshTokenKey);
     localStorage.removeItem(this.userKey);
+    localStorage.removeItem(this.permissionsKey);
+
+    this.permissions = [];
   }
 
-  /**
-   * Cierra la sesión y vuelve a la pantalla de acceso.
-   */
   logout(): void {
-    this.clearSession();
-    void this.router.navigate(['/login']);
+    const refreshToken = this.getRefreshToken();
+
+    if (!refreshToken) {
+      this.clearSession();
+      void this.router.navigate(['/login']);
+      return;
+    }
+
+    this.http
+      .post<void>(`${this.apiUrl}/logout`, { refreshToken })
+      .pipe(
+        catchError(() => of(undefined)),
+        finalize(() => {
+          this.clearSession();
+          void this.router.navigate(['/login']);
+        }),
+      )
+      .subscribe();
   }
 }

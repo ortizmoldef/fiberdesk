@@ -8,3 +8,13 @@ export interface Incident {
   status: 'Abierta' | 'En curso' | 'Resuelta' | 'Cerrada';
   createdAt: string;
 }
+
+export interface IncidentStatistics {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+  closed: number;
+  deleted: number;
+  resolutionPercentage: number;
+}

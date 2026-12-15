@@ -51,7 +51,7 @@ export class Technicians {
   }
 
   openCreateForm(): void {
-    if (!this.can('technicians.edit')) return;
+    if (!this.can('technicians.update')) return;
 
     this.editing = false;
     this.formData = this.createEmptyTechnician();
@@ -60,7 +60,7 @@ export class Technicians {
   }
 
   editTechnician(technician: Technician): void {
-    if (!this.can('technicians.edit')) return;
+    if (!this.can('technicians.update')) return;
 
     this.formData = { ...technician };
     this.editing = true;
@@ -137,7 +137,7 @@ export class Technicians {
   }
 
   saveTechnician(): void {
-    if (!this.can('technicians.edit')) return;
+    if (!this.can('technicians.update')) return;
 
     if (!this.validateTechnician()) return;
 

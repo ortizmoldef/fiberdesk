@@ -1,71 +1,103 @@
 import { Injectable } from '@angular/core';
-import { Installation } from '../../shared/models/installation.model';
+import { HttpClient } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
+
+import { environment } from '../../../environments/environment';
+
+import {
+  InstallationResource,
+  InstallationStatistics,
+  CreateInstallationRequest,
+  UpdateInstallationRequest,
+} from '../../shared/models/installation.model';
+
+interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export interface InstallationDashboardData {
+  installations: InstallationResource[];
+  statistics: InstallationStatistics;
+}
 
 @Injectable({
   providedIn: 'root',
 })
 export class InstallationService {
+  private readonly apiUrl = `${environment.apiUrl}/installations`;
 
-  private installations: Installation[] = [
-    {
-      id: 1,
-      clientName: 'Juan García',
-      address: 'Calle Sevilla 24',
-      technician: 'Carlos Sánchez',
-      date: '2026-10-02',
-      status: 'Programada',
-      plan: 'FTTH 600 Mbps',
-    },
-    {
-      id: 2,
-      clientName: 'María López',
-      address: 'Avenida Andalucía 18',
-      technician: 'Miguel Torres',
-      date: '2026-10-03',
-      status: 'En curso',
-      plan: 'FTTH 1 Gb',
-    },
-    {
-      id: 3,
-      clientName: 'Antonio Ruiz',
-      address: 'Calle Real 42',
-      technician: 'Carlos Sánchez',
-      date: '2026-09-28',
-      status: 'Completada',
-      plan: 'FTTH 600 Mbps',
-    },
-    {
-      id: 4,
-      clientName: 'Laura Martín',
-      address: 'Calle Granada 7',
-      technician: 'David Moreno',
-      date: '2026-10-04',
-      status: 'Programada',
-      plan: 'FTTH 1 Gb',
-    },
-  ];
+  constructor(private http: HttpClient) {}
 
-  getInstallations(): Installation[] {
-    return this.installations;
+  getInstallations(): Observable<InstallationResource[]> {
+    return this.http
+      .get<ApiResponse<InstallationResource[]>>(this.apiUrl)
+      .pipe(
+        map(response => response.data ?? [])
+      );
   }
 
-  addInstallation(installation: Installation): void {
-    this.installations.unshift(installation);
+  getStatistics(): Observable<InstallationStatistics> {
+    return this.http
+      .get<ApiResponse<InstallationStatistics>>(
+        `${this.apiUrl}/statistics`
+      )
+      .pipe(
+        map(response => response.data)
+      );
   }
 
-  updateInstallation(updatedInstallation: Installation): void {
-  const index = this.installations.findIndex(
-    installation => installation.id === updatedInstallation.id
-  );
-
-  if (index !== -1) {
-    this.installations[index] = updatedInstallation;
+  getDashboardData(): Observable<InstallationDashboardData> {
+    return this.http
+      .get<ApiResponse<InstallationDashboardData>>(
+        `${this.apiUrl}/dashboard`
+      )
+      .pipe(
+        map(response => response.data)
+      );
   }
-}
 
- deleteInstallation(id: number): void {
-    this.installations = this.installations.filter(
-      installation => installation.id !== id
-    );
+  getInstallation(id: number): Observable<InstallationResource> {
+    return this.http
+      .get<ApiResponse<InstallationResource>>(`${this.apiUrl}/${id}`)
+      .pipe(
+        map(response => response.data)
+      );
+  }
+
+  addInstallation(
+    installation: CreateInstallationRequest
+  ): Observable<InstallationResource> {
+    return this.http
+      .post<ApiResponse<InstallationResource>>(
+        this.apiUrl,
+        installation
+      )
+      .pipe(
+        map(response => response.data)
+      );
+  }
+
+  updateInstallation(
+    id: number,
+    installation: UpdateInstallationRequest
+  ): Observable<InstallationResource> {
+    return this.http
+      .put<ApiResponse<InstallationResource>>(
+        `${this.apiUrl}/${id}`,
+        installation
+      )
+      .pipe(
+        map(response => response.data)
+      );
+  }
+
+  deleteInstallation(id: number): Observable<void> {
+    return this.http
+      .delete<ApiResponse<null>>(`${this.apiUrl}/${id}`)
+      .pipe(
+        map(() => undefined)
+      );
   }
 }

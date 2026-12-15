@@ -14,7 +14,7 @@
       </p>
     </div>
 
-    @if (can('technicians.edit')) {
+    @if (can('technicians.update')) {
       <button
         type="button"
         (click)="openCreateForm()"
@@ -115,7 +115,7 @@
         </div>
 
         <!-- Edit button -->
-        @if (can('technicians.edit')) {
+        @if (can('technicians.update')) {
           <button
             type="button"
             (click)="editTechnician(technician)"

@@ -1,9 +1,18 @@
-
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 
 import { Incident } from '../../shared/models/incident.model';
-import { IncidentService } from '../../core/services/incident.service';
+import { Client } from '../../shared/models/client.model';
+import { TechnicianOption } from '../../core/services/technician-api.service';
+import {
+  IncidentApiService,
+  IncidentResource,
+  CreateIncidentRequest,
+  UpdateIncidentRequest,
+} from '../../core/services/incident-api.service';
+import { ClientService } from '../../core/services/client.service';
+import { TechnicianApiService } from '../../core/services/technician-api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Permission } from '../../shared/models/permission.model';
 
@@ -13,27 +22,38 @@ import { Permission } from '../../shared/models/permission.model';
   imports: [FormsModule],
   templateUrl: './incidents.html',
 })
-export class Incidents {
+export class Incidents implements OnInit {
   incidents: Incident[] = [];
+  clients: Client[] = [];
+  technicians: TechnicianOption[] = [];
 
   showForm = false;
   editingIncidentId: number | null = null;
   submitted = false;
+  loading = false;
+  saving = false;
 
   validationErrors: Record<string, string> = {};
 
   private readonly maxTitleLength = 100;
   private readonly maxDescriptionLength = 1000;
-  private readonly maxClientNameLength = 100;
-  private readonly maxTechnicianLength = 100;
 
-  newIncident: Omit<Incident, 'id'> = this.createEmptyIncident();
+  private incidentResources: IncidentResource[] = [];
+
+  newIncident: Omit<Incident, 'id'> & {
+    clientId: number | null;
+    technicianId: number | null;
+  } = this.createEmptyIncident();
 
   constructor(
-    private incidentService: IncidentService,
+    private incidentApiService: IncidentApiService,
+    private clientService: ClientService,
+    private technicianApiService: TechnicianApiService,
     private authService: AuthService,
-  ) {
-    this.loadIncidents();
+  ) {}
+
+  ngOnInit(): void {
+    this.loadData();
   }
 
   can(permission: Permission): boolean {
@@ -44,8 +64,99 @@ export class Incidents {
     return this.authService.hasRole('technician');
   }
 
-  loadIncidents(): void {
-    this.incidents = this.incidentService.getIncidents();
+  loadData(): void {
+    this.loading = true;
+
+    forkJoin({
+      incidents: this.incidentApiService.getIncidents(),
+      clients: this.clientService.getClients(),
+      technicians: this.technicianApiService.getActiveTechnicians(),
+    }).subscribe({
+      next: ({ incidents, clients, technicians }) => {
+        this.incidentResources = incidents;
+        this.clients = clients;
+        this.technicians = technicians;
+        this.incidents = incidents.map(incident =>
+          this.mapIncident(incident),
+        );
+        this.loading = false;
+      },
+      error: error => {
+        console.error('Error al cargar las incidencias:', error);
+        this.loading = false;
+      },
+    });
+  }
+
+  private mapIncident(resource: IncidentResource): Incident {
+    const client = this.clients.find(
+      item => item.id === resource.clientId,
+    );
+
+    const technician = this.technicians.find(
+      item => item.id === resource.technicianId,
+    );
+
+    return {
+      id: resource.id,
+      title: resource.title,
+      description: resource.description,
+      clientName: client?.name ?? `Cliente #${resource.clientId}`,
+      technician: technician?.name ?? (
+        resource.technicianId !== null
+          ? `Técnico #${resource.technicianId}`
+          : ''
+      ),
+      priority: this.mapPriority(resource.priority),
+      status: this.mapStatus(resource.status),
+      createdAt: resource.reportedAt
+        ? resource.reportedAt.substring(0, 10)
+        : resource.createdAt.substring(0, 10),
+    };
+  }
+
+  private mapPriority(priority: string): Incident['priority'] {
+    const priorities: Record<string, Incident['priority']> = {
+      critical: 'Crítica',
+      high: 'Alta',
+      medium: 'Media',
+      low: 'Baja',
+    };
+
+    return priorities[priority.toLowerCase()] ?? 'Media';
+  }
+
+  private mapStatus(status: string): Incident['status'] {
+    const statuses: Record<string, Incident['status']> = {
+      open: 'Abierta',
+      in_progress: 'En curso',
+      resolved: 'Resuelta',
+      closed: 'Cerrada',
+    };
+
+    return statuses[status.toLowerCase()] ?? 'Abierta';
+  }
+
+  private toApiPriority(priority: Incident['priority']): string {
+    const priorities: Record<Incident['priority'], string> = {
+      'Crítica': 'critical',
+      Alta: 'high',
+      Media: 'medium',
+      Baja: 'low',
+    };
+
+    return priorities[priority];
+  }
+
+  private toApiStatus(status: Incident['status']): string {
+    const statuses: Record<Incident['status'], string> = {
+      Abierta: 'open',
+      'En curso': 'in_progress',
+      Resuelta: 'resolved',
+      Cerrada: 'closed',
+    };
+
+    return statuses[status];
   }
 
   openForm(): void {
@@ -60,7 +171,15 @@ export class Incidents {
   }
 
   editIncident(incident: Incident): void {
-    if (!this.can('incidents.edit')) {
+    if (!this.can('incidents.update')) {
+      return;
+    }
+
+    const resource = this.incidentResources.find(
+      item => item.id === incident.id,
+    );
+
+    if (!resource) {
       return;
     }
 
@@ -71,6 +190,8 @@ export class Incidents {
       description: incident.description,
       clientName: incident.clientName,
       technician: incident.technician,
+      clientId: resource.clientId,
+      technicianId: resource.technicianId,
       priority: incident.priority,
       status: incident.status,
       createdAt: incident.createdAt,
@@ -93,8 +214,13 @@ export class Incidents {
       return;
     }
 
-    this.incidentService.deleteIncident(incident.id);
-    this.loadIncidents();
+    this.incidentApiService.deleteIncident(incident.id).subscribe({
+      next: () => this.loadData(),
+      error: error => {
+        console.error('Error al eliminar la incidencia:', error);
+        alert(error.error?.message ?? 'No se pudo eliminar la incidencia.');
+      },
+    });
   }
 
   closeForm(): void {
@@ -113,10 +239,6 @@ export class Incidents {
     delete this.validationErrors[field];
   }
 
-  /**
-   * Devuelve la fecha actual en formato YYYY-MM-DD.
-   * Es público porque se utiliza desde la plantilla HTML.
-   */
   getTodayDate(): string {
     const today = new Date();
     const year = today.getFullYear();
@@ -126,39 +248,28 @@ export class Incidents {
     return `${year}-${month}-${day}`;
   }
 
-  /**
-   * Comprueba que la fecha existe realmente
-   * y tiene el formato YYYY-MM-DD.
-   */
-
-    private isValidDate(date: string): boolean {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return false;
-      }
-
-      const [year, month, day] = date.split('-').map(Number);
-
-      const parsedDate = new Date(year, month - 1, day);
-
-      return (
-        parsedDate.getFullYear() === year &&
-        parsedDate.getMonth() === month - 1 &&
-        parsedDate.getDate() === day
-      );
+  private isValidDate(date: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return false;
     }
 
+    const [year, month, day] = date.split('-').map(Number);
+    const parsedDate = new Date(year, month - 1, day);
+
+    return (
+      parsedDate.getFullYear() === year &&
+      parsedDate.getMonth() === month - 1 &&
+      parsedDate.getDate() === day
+    );
+  }
 
   private validateIncident(): boolean {
     const errors: Record<string, string> = {};
 
     const title = this.newIncident.title.trim();
     const description = this.newIncident.description.trim();
-    const clientName = this.newIncident.clientName.trim();
-    const technician = this.newIncident.technician.trim();
 
-    // El técnico solo modifica la descripción y el estado al editar.
     if (!this.isTechnician || this.editingIncidentId === null) {
-      // Validación del título.
       if (!title) {
         errors['title'] = 'El título es obligatorio.';
       } else if (title.length < 5) {
@@ -168,32 +279,22 @@ export class Incidents {
           `El título no puede superar ${this.maxTitleLength} caracteres.`;
       }
 
-      // Validación del cliente.
-      if (!clientName) {
-        errors['clientName'] = 'El cliente es obligatorio.';
-      } else if (clientName.length < 3) {
-        errors['clientName'] = 'Escribe al menos 3 caracteres.';
-      } else if (clientName.length > this.maxClientNameLength) {
-        errors['clientName'] =
-          `El nombre no puede superar ${this.maxClientNameLength} caracteres.`;
-      } else if (!/^[\p{L}\p{M}\d\s.'’()-]+$/u.test(clientName)) {
-        errors['clientName'] =
-          'Usa letras, números y signos de puntuación habituales.';
-      }
-
-      // Validación del técnico asignado.
-      if (technician.length > this.maxTechnicianLength) {
-        errors['technician'] =
-          `El nombre no puede superar ${this.maxTechnicianLength} caracteres.`;
-      } else if (
-        technician &&
-        !/^[\p{L}\p{M}\d\s.'’()-]+$/u.test(technician)
+      if (
+        this.newIncident.clientId === null ||
+        !this.clients.some(client => client.id === this.newIncident.clientId)
       ) {
-        errors['technician'] =
-          'Usa letras, números y signos de puntuación habituales.';
+        errors['clientId'] = 'Selecciona un cliente válido.';
       }
 
-      // Validación de la prioridad.
+      if (
+        this.newIncident.technicianId !== null &&
+        !this.technicians.some(
+          technician => technician.id === this.newIncident.technicianId,
+        )
+      ) {
+        errors['technicianId'] = 'Selecciona un técnico válido.';
+      }
+
       if (
         !['Crítica', 'Alta', 'Media', 'Baja'].includes(
           this.newIncident.priority,
@@ -203,30 +304,19 @@ export class Incidents {
       }
     }
 
-    // Validación de la descripción.
-    if (description.length > this.maxDescriptionLength) {
+    if (!description) {
+      errors['description'] = 'La descripción es obligatoria.';
+    } else if (description.length > this.maxDescriptionLength) {
       errors['description'] =
         `La descripción no puede superar ${this.maxDescriptionLength} caracteres.`;
     }
 
-    // Validación del estado.
     if (
       !['Abierta', 'En curso', 'Resuelta', 'Cerrada'].includes(
         this.newIncident.status,
       )
     ) {
       errors['status'] = 'Selecciona un estado válido.';
-    }
-
-    // Validación de la fecha.
-    const date = String(this.newIncident.createdAt ?? '').trim();
-
-    if (!date) {
-      errors['createdAt'] = 'La fecha es obligatoria.';
-    } else if (!this.isValidDate(date)) {
-      errors['createdAt'] = 'Introduce una fecha válida.';
-    } else if (date > this.getTodayDate()) {
-      errors['createdAt'] = 'La fecha no puede ser futura.';
     }
 
     this.validationErrors = errors;
@@ -237,74 +327,102 @@ export class Incidents {
   saveIncident(): void {
     this.submitted = true;
 
-    if (!this.validateIncident()) {
+    if (this.saving || !this.validateIncident()) {
       return;
     }
 
-    // Edición de una incidencia existente.
     if (this.editingIncidentId !== null) {
-      if (!this.can('incidents.edit')) {
+      if (!this.can('incidents.update')) {
         return;
       }
 
-      const originalIncident = this.incidents.find(
+      const original = this.incidentResources.find(
         incident => incident.id === this.editingIncidentId,
       );
 
-      if (!originalIncident) {
+      if (!original) {
         return;
       }
 
-      let updatedIncident: Incident;
-
-      if (this.isTechnician) {
-        // El técnico solo puede modificar descripción y estado.
-        updatedIncident = {
-          ...originalIncident,
-          description: this.newIncident.description.trim(),
-          status: this.newIncident.status,
-        };
-      } else {
-        updatedIncident = {
-          ...this.newIncident,
-          id: this.editingIncidentId,
-          title: this.newIncident.title.trim(),
-          description: this.newIncident.description.trim(),
-          clientName: this.newIncident.clientName.trim(),
-          technician: this.newIncident.technician.trim(),
-        };
-      }
-
-      this.incidentService.updateIncident(updatedIncident);
-    } else {
-      // Creación de una incidencia.
-      if (!this.can('incidents.create')) {
-        return;
-      }
-
-      const newIncident: Incident = {
-        ...this.newIncident,
-        id: Date.now(),
-        title: this.newIncident.title.trim(),
+      const request: UpdateIncidentRequest = {
+        clientId: original.clientId,
+        technicianId: original.technicianId,
+        title: original.title,
         description: this.newIncident.description.trim(),
-        clientName: this.newIncident.clientName.trim(),
-        technician: this.newIncident.technician.trim(),
-        createdAt: this.newIncident.createdAt,
+        priority: original.priority,
+        status: this.toApiStatus(this.newIncident.status),
+        notes: original.notes,
       };
 
-      this.incidentService.addIncident(newIncident);
+      if (!this.isTechnician) {
+        request.clientId = this.newIncident.clientId!;
+        request.technicianId = this.newIncident.technicianId;
+        request.title = this.newIncident.title.trim();
+        request.priority = this.toApiPriority(this.newIncident.priority);
+      }
+
+      this.saving = true;
+
+      this.incidentApiService
+        .updateIncident(this.editingIncidentId, request)
+        .subscribe({
+          next: () => {
+            this.saving = false;
+            this.closeForm();
+            this.loadData();
+          },
+          error: error => {
+            this.saving = false;
+            console.error('Error al actualizar la incidencia:', error);
+            alert(
+              error.error?.message ?? 'No se pudo actualizar la incidencia.',
+            );
+          },
+        });
+
+      return;
     }
 
-    this.loadIncidents();
-    this.closeForm();
+    if (!this.can('incidents.create')) {
+      return;
+    }
+
+    const request: CreateIncidentRequest = {
+      clientId: this.newIncident.clientId!,
+      technicianId: this.newIncident.technicianId,
+      title: this.newIncident.title.trim(),
+      description: this.newIncident.description.trim(),
+      priority: this.toApiPriority(this.newIncident.priority),
+      notes: null,
+    };
+
+    this.saving = true;
+
+    this.incidentApiService.createIncident(request).subscribe({
+      next: () => {
+        this.saving = false;
+        this.closeForm();
+        this.loadData();
+      },
+      error: error => {
+        this.saving = false;
+        console.error('Error al crear la incidencia:', error);
+        alert(error.error?.message ?? 'No se pudo crear la incidencia.');
+      },
+    });
   }
 
-  private createEmptyIncident(): Omit<Incident, 'id'> {
+  private createEmptyIncident(): Omit<Incident, 'id'> & {
+    clientId: number | null;
+    technicianId: number | null;
+  } {
     return {
       title: '',
       description: '',
       clientName: '',
       technician: '',
+      clientId: null,
+      technicianId: null,
       priority: 'Media',
       status: 'Abierta',
       createdAt: this.getTodayDate(),

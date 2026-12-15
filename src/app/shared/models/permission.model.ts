@@ -1,63 +1,64 @@
-
 import { UserRole } from './user.model';
 
 export type Permission =
   | 'dashboard.view'
   | 'clients.view'
   | 'clients.create'
-  | 'clients.edit'
+  | 'clients.update'
   | 'clients.delete'
   | 'installations.view'
   | 'installations.create'
-  | 'installations.edit'
+  | 'installations.update'
   | 'installations.delete'
   | 'technicians.view'
   | 'technicians.create'
-  | 'technicians.edit'
+  | 'technicians.update'
   | 'technicians.delete'
   | 'incidents.view'
   | 'incidents.create'
-  | 'incidents.edit'
+  | 'incidents.update'
   | 'incidents.delete'
   | 'users.view'
   | 'users.create'
-  | 'users.edit'
+  | 'users.update'
   | 'users.delete'
   | 'settings.view'
-  | 'settings.manage';
+  | 'settings.manage'
+  | 'audit.view';
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   admin: [
     'dashboard.view',
     'clients.view',
     'clients.create',
-    'clients.edit',
+    'clients.update',
     'clients.delete',
     'installations.view',
     'installations.create',
-    'installations.edit',
+    'installations.update',
     'installations.delete',
     'technicians.view',
     'technicians.create',
-    'technicians.edit',
+    'technicians.update',
     'technicians.delete',
     'incidents.view',
     'incidents.create',
-    'incidents.edit',
+    'incidents.update',
     'incidents.delete',
     'users.view',
     'users.create',
-    'users.edit',
+    'users.update',
     'users.delete',
     'settings.view',
     'settings.manage',
+    'audit.view',
   ],
 
   technician: [
     'dashboard.view',
     'installations.view',
     'incidents.view',
-    'incidents.edit',
+    'incidents.update',
     'settings.view',
   ],
 

@@ -1,9 +1,13 @@
 
-import { Component, OnInit } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  OnInit,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { User, UserRole } from '../../shared/models/user.model';
-import { UserService } from '../../core/services/user.service';
+import { UserApiService } from '../../core/services/user-api.service';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -14,6 +18,7 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class Users implements OnInit {
   users: User[] = [];
+  isLoading = false;
 
   editingUserId: number | null = null;
   changingPasswordUserId: number | null = null;
@@ -37,7 +42,8 @@ export class Users implements OnInit {
   };
 
   constructor(
-    private userService: UserService,
+    private userApiService: UserApiService,
+    private cdr: ChangeDetectorRef,
     public authService: AuthService,
   ) {}
 
@@ -54,7 +60,24 @@ export class Users implements OnInit {
   }
 
   loadUsers(): void {
-    this.users = this.userService.getUsers();
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    this.userApiService.getUsers(0, 100).subscribe({
+      next: users => {
+        this.users = [...users];
+        this.isLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.errorMessage =
+          error?.error?.message ||
+          'No se pudieron cargar los usuarios.';
+
+        this.isLoading = false;
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   openCreateForm(): void {
@@ -95,59 +118,114 @@ export class Users implements OnInit {
     }
 
     if (this.editingUserId === null) {
-      if (!this.form.password.trim()) {
-        this.errorMessage =
-          'Introduce una contraseña para el nuevo usuario.';
-        return;
-      }
-
-      if (this.form.password.length < 8) {
-        this.errorMessage =
-          'La contraseña debe tener al menos 8 caracteres.';
-        return;
-      }
-
-      const created = this.userService.addUser(
-        {
-          name,
-          email,
-          role: this.form.role,
-          active: this.form.active,
-        },
-        this.form.password,
-      );
-
-      if (!created) {
-        this.errorMessage =
-          'No se pudo crear el usuario. Comprueba que el correo no esté registrado.';
-        return;
-      }
-
-      this.successMessage = 'Usuario creado correctamente.';
-    } else {
-      const updated = this.userService.updateUser(
-        this.editingUserId,
-        {
-          name,
-          email,
-          role: this.form.role,
-          active: this.form.active,
-        },
-      );
-
-      if (!updated) {
-        this.errorMessage =
-          'No se pudo actualizar el usuario. Comprueba que el correo no esté duplicado.';
-        return;
-      }
-
-      this.successMessage = 'Usuario actualizado correctamente.';
+      this.createUser(name, email);
+      return;
     }
 
-    this.loadUsers();
+    this.updateUser(this.editingUserId, name, email);
+  }
+
+  private createUser(name: string, email: string): void {
+    if (!this.form.password.trim()) {
+      this.errorMessage =
+        'Introduce una contraseña para el nuevo usuario.';
+      return;
+    }
+
+    if (this.form.password.length < 8) {
+      this.errorMessage =
+        'La contraseña debe tener al menos 8 caracteres.';
+      return;
+    }
+
+    this.userApiService.createUser({
+      name,
+      email,
+      password: this.form.password,
+      role: this.form.role,
+    }).subscribe({
+      next: response => {
+        const createdUserId = response.data.id;
+
+        if (!this.form.active) {
+          this.userApiService.deactivateUser(createdUserId).subscribe({
+            next: () => {
+              this.finishUserSave(
+                'Usuario creado correctamente como inactivo.',
+              );
+            },
+            error: error => {
+              this.errorMessage =
+                error?.error?.message ||
+                'El usuario se creó, pero no se pudo desactivar.';
+              this.loadUsers();
+            },
+          });
+
+          return;
+        }
+
+        this.finishUserSave('Usuario creado correctamente.');
+      },
+      error: error => {
+        this.errorMessage =
+          error?.error?.message ||
+          'No se pudo crear el usuario. Comprueba que el correo no esté registrado.';
+      },
+    });
+  }
+
+  private updateUser(id: number, name: string, email: string): void {
+    const currentUser = this.users.find(user => user.id === id);
+
+    if (!currentUser) {
+      this.errorMessage = 'No se ha encontrado el usuario.';
+      return;
+    }
+
+    this.userApiService.updateUser(id, {
+      name,
+      email,
+      role: this.form.role,
+    }).subscribe({
+      next: () => {
+        if (currentUser.active !== this.form.active) {
+          const statusRequest = this.form.active
+            ? this.userApiService.reactivateUser(id)
+            : this.userApiService.deactivateUser(id);
+
+          statusRequest.subscribe({
+            next: () => {
+              this.finishUserSave('Usuario actualizado correctamente.');
+            },
+            error: error => {
+              this.errorMessage =
+                error?.error?.message ||
+                'Los datos se actualizaron, pero no se pudo cambiar el estado.';
+              this.loadUsers();
+            },
+          });
+
+          return;
+        }
+
+        this.finishUserSave('Usuario actualizado correctamente.');
+      },
+      error: error => {
+        this.errorMessage =
+          error?.error?.message ||
+          'No se pudo actualizar el usuario. Comprueba que el correo no esté duplicado.';
+      },
+    });
+  }
+
+  private finishUserSave(message: string): void {
+    this.successMessage = message;
+    this.errorMessage = '';
     this.showForm = false;
     this.editingUserId = null;
     this.resetForm();
+    this.loadUsers();
   }
 
   openPasswordForm(user: User): void {
@@ -156,6 +234,7 @@ export class Users implements OnInit {
     this.resetForm();
 
     this.changingPasswordUserId = user.id;
+
     this.passwordForm = {
       newPassword: '',
       confirmPassword: '',
@@ -193,30 +272,8 @@ export class Users implements OnInit {
       return;
     }
 
-    const changed = this.userService.changePassword(
-      this.changingPasswordUserId,
-      newPassword,
-    );
-
-    if (!changed) {
-      this.errorMessage =
-        'No se pudo cambiar la contraseña. Comprueba que el usuario exista.';
-      return;
-    }
-
-    const changedUser = this.users.find(
-      user => user.id === this.changingPasswordUserId,
-    );
-
-    this.successMessage = changedUser
-      ? `Contraseña de ${changedUser.name} actualizada correctamente.`
-      : 'Contraseña actualizada correctamente.';
-
-    this.changingPasswordUserId = null;
-    this.passwordForm = {
-      newPassword: '',
-      confirmPassword: '',
-    };
+    this.errorMessage =
+      'El cambio de contraseña todavía no está disponible en la API.';
   }
 
   toggleStatus(user: User): void {
@@ -230,20 +287,27 @@ export class Users implements OnInit {
       return;
     }
 
-    const updated = this.userService.toggleUserStatus(user.id);
-
-    if (!updated) {
-      this.errorMessage =
-        'No se pudo cambiar el estado del usuario.';
-      return;
-    }
-
     this.errorMessage = '';
-    this.successMessage = user.active
-      ? 'Usuario desactivado correctamente.'
-      : 'Usuario activado correctamente.';
+    this.successMessage = '';
 
-    this.loadUsers();
+    const request = user.active
+      ? this.userApiService.deactivateUser(user.id)
+      : this.userApiService.reactivateUser(user.id);
+
+    request.subscribe({
+      next: () => {
+        this.successMessage = user.active
+          ? 'Usuario desactivado correctamente.'
+          : 'Usuario activado correctamente.';
+
+        this.loadUsers();
+      },
+      error: error => {
+        this.errorMessage =
+          error?.error?.message ||
+          'No se pudo cambiar el estado del usuario.';
+      },
+    });
   }
 
   closeForm(): void {

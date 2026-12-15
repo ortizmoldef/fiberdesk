@@ -48,7 +48,7 @@
             <th class="px-6 py-4 text-center font-medium text-slate-600 dark:text-slate-400">Estado</th>
             <th class="px-6 py-4 text-center font-medium text-slate-600 dark:text-slate-400">Instalación</th>
 
-            @if (can('clients.edit') || can('clients.delete')) {
+            @if (can('clients.update') || can('clients.delete')) {
               <th class="px-6 py-4 text-center font-medium text-slate-600 dark:text-slate-400">Acciones</th>
             }
           </tr>
@@ -63,8 +63,8 @@
               </td>
 
               <td class="px-6 py-4 text-center">
-                <div class="text-slate-700 dark:text-slate-300">{{ client.email }}</div>
-                <div class="mt-1 text-xs text-slate-500">{{ client.phone }}</div>
+                <div class="text-slate-700 dark:text-slate-300">{{ client.email || 'Sin email' }}</div>
+                <div class="mt-1 text-xs text-slate-500">{{ client.phone || 'Sin teléfono' }}</div>
               </td>
 
               <td class="px-6 py-4 text-center text-slate-600 dark:text-slate-400">
@@ -72,21 +72,17 @@
               </td>
 
               <td class="px-6 py-4 text-center text-slate-700 dark:text-slate-300">
-                {{ client.plan }}
+                {{ client.plan || 'Sin plan' }}
               </td>
 
               <td class="px-6 py-4 text-center">
-                @if (client.status === 'Activo') {
+                @if (client.status === 'ACTIVE') {
                   <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                     Activo
                   </span>
-                } @else if (client.status === 'Pendiente') {
-                  <span class="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                    Pendiente
-                  </span>
                 } @else {
                   <span class="rounded-full bg-red-500/10 px-3 py-1 text-xs font-medium text-red-700 dark:text-red-400">
-                    Suspendido
+                    Inactivo
                   </span>
                 }
               </td>
@@ -95,10 +91,10 @@
                 {{ client.installationDate || 'Sin fecha' }}
               </td>
 
-              @if (can('clients.edit') || can('clients.delete')) {
+              @if (can('clients.update') || can('clients.delete')) {
                 <td class="px-6 py-4 text-center">
                   <div class="flex items-center justify-center gap-2">
-                    @if (can('clients.edit')) {
+                    @if (can('clients.update')) {
                       <button
                         type="button"
                         (click)="editClient(client)"
@@ -134,7 +130,7 @@
           } @empty {
             <tr>
               <td
-                [attr.colspan]="can('clients.edit') || can('clients.delete') ? 7 : 6"
+                [attr.colspan]="can('clients.update') || can('clients.delete') ? 7 : 6"
                 class="px-6 py-12 text-center"
               >
                 <div class="text-slate-600 dark:text-slate-400">No se encontraron clientes.</div>
@@ -221,7 +217,7 @@
         <div class="grid gap-5 sm:grid-cols-2">
           <div>
             <label for="email" class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Email *
+              Email
             </label>
 
             <input
@@ -232,7 +228,6 @@
               (ngModelChange)="clearValidationError('email')"
               placeholder="cliente@email.com"
               maxlength="254"
-              required
               [attr.aria-invalid]="!!validationErrors['email']"
               class="w-full rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-cyan-500 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600"
               [class.border-red-500]="validationErrors['email']"
@@ -249,7 +244,7 @@
 
           <div>
             <label for="phone" class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Teléfono *
+              Teléfono
             </label>
 
             <input
@@ -260,7 +255,6 @@
               (ngModelChange)="clearValidationError('phone')"
               placeholder="600 123 456"
               maxlength="20"
-              required
               [attr.aria-invalid]="!!validationErrors['phone']"
               class="w-full rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-cyan-500 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600"
               [class.border-red-500]="validationErrors['phone']"
@@ -304,64 +298,34 @@
           }
         </div>
 
-        <!-- Plan + status -->
-        <div class="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label for="plan" class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Plan *
-            </label>
+        <!-- Plan -->
+        <div>
+          <label for="plan" class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+            Plan *
+          </label>
 
-            <select
-              id="plan"
-              name="plan"
-              [(ngModel)]="newClient.plan"
-              (ngModelChange)="clearValidationError('plan')"
-              [attr.aria-invalid]="!!validationErrors['plan']"
-              class="w-full rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:bg-slate-950 dark:text-white"
-              [class.border-red-500]="validationErrors['plan']"
-              [class.border-slate-300]="!validationErrors['plan']"
-              [class.dark:border-slate-700]="!validationErrors['plan']"
-            >
-              <option value="FTTH 300 Mbps">FTTH 300 Mbps</option>
-              <option value="FTTH 600 Mbps">FTTH 600 Mbps</option>
-              <option value="FTTH 1 Gb">FTTH 1 Gb</option>
-              <option value="FTTH 2 Gb">FTTH 2 Gb</option>
-            </select>
+          <select
+            id="plan"
+            name="plan"
+            [(ngModel)]="newClient.plan"
+            (ngModelChange)="clearValidationError('plan')"
+            [attr.aria-invalid]="!!validationErrors['plan']"
+            class="w-full rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:bg-slate-950 dark:text-white"
+            [class.border-red-500]="validationErrors['plan']"
+            [class.border-slate-300]="!validationErrors['plan']"
+            [class.dark:border-slate-700]="!validationErrors['plan']"
+          >
+            <option value="FTTH 300 Mbps">FTTH 300 Mbps</option>
+            <option value="FTTH 600 Mbps">FTTH 600 Mbps</option>
+            <option value="FTTH 1 Gb">FTTH 1 Gb</option>
+            <option value="FTTH 2 Gb">FTTH 2 Gb</option>
+          </select>
 
-            @if (validationErrors['plan']) {
-              <p class="mt-1 text-xs text-red-500 dark:text-red-400" role="alert">
-                {{ validationErrors['plan'] }}
-              </p>
-            }
-          </div>
-
-          <div>
-            <label for="status" class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Estado *
-            </label>
-
-            <select
-              id="status"
-              name="status"
-              [(ngModel)]="newClient.status"
-              (ngModelChange)="clearValidationError('status')"
-              [attr.aria-invalid]="!!validationErrors['status']"
-              class="w-full rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:bg-slate-950 dark:text-white"
-              [class.border-red-500]="validationErrors['status']"
-              [class.border-slate-300]="!validationErrors['status']"
-              [class.dark:border-slate-700]="!validationErrors['status']"
-            >
-              <option value="Pendiente">Pendiente</option>
-              <option value="Activo">Activo</option>
-              <option value="Suspendido">Suspendido</option>
-            </select>
-
-            @if (validationErrors['status']) {
-              <p class="mt-1 text-xs text-red-500 dark:text-red-400" role="alert">
-                {{ validationErrors['status'] }}
-              </p>
-            }
-          </div>
+          @if (validationErrors['plan']) {
+            <p class="mt-1 text-xs text-red-500 dark:text-red-400" role="alert">
+              {{ validationErrors['plan'] }}
+            </p>
+          }
         </div>
 
         <!-- Installation date -->

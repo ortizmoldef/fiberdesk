@@ -7,3 +7,8 @@ export interface Technician {
   status: 'Disponible' | 'Ocupado' | 'Fuera de servicio';
   installations: number;
 }
+
+export interface TechnicianStatistics {
+  total: number;
+  active: number;
+}

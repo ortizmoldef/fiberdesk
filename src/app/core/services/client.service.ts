@@ -1,72 +1,59 @@
 import { Injectable } from '@angular/core';
-import { Client } from '../../shared/models/client.model';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+import {
+  Client,
+  ClientStatistics,
+  CreateClientRequest,
+  UpdateClientRequest,
+} from '../../shared/models/client.model';
+
+import { environment } from '../../../environments/environment';
+
+export interface ClientDashboardData {
+  clients: Client[];
+  statistics: ClientStatistics;
+}
 
 @Injectable({
   providedIn: 'root',
 })
 export class ClientService {
+  private readonly apiUrl = `${environment.apiUrl}/clients`;
 
-  private clients: Client[] = [
-    {
-      id: 1,
-      name: 'Juan García',
-      email: 'juan.garcia@email.com',
-      phone: '600 123 456',
-      address: 'Calle Sevilla 24',
-      plan: 'FTTH 600 Mbps',
-      status: 'Activo',
-      installationDate: '2026-09-12',
-    },
-    {
-      id: 2,
-      name: 'María López',
-      email: 'maria.lopez@email.com',
-      phone: '611 234 567',
-      address: 'Avenida Andalucía 18',
-      plan: 'FTTH 1 Gb',
-      status: 'Pendiente',
-      installationDate: '2026-09-18',
-    },
-    {
-      id: 3,
-      name: 'Antonio Ruiz',
-      email: 'antonio.ruiz@email.com',
-      phone: '622 345 678',
-      address: 'Calle Real 42',
-      plan: 'FTTH 600 Mbps',
-      status: 'Activo',
-      installationDate: '2026-09-20',
-    },
-    {
-      id: 4,
-      name: 'Laura Martín',
-      email: 'laura.martin@email.com',
-      phone: '633 456 789',
-      address: 'Calle Granada 7',
-      plan: 'FTTH 1 Gb',
-      status: 'Suspendido',
-      installationDate: '2026-08-28',
-    },
-  ];
+  constructor(private http: HttpClient) {}
 
-  getClients(): Client[] {
-    return this.clients;
+  getClients(): Observable<Client[]> {
+    return this.http.get<Client[]>(this.apiUrl);
   }
 
-  addClient(client: Client): void {
-    this.clients.unshift(client);
+  getStatistics(): Observable<ClientStatistics> {
+    return this.http.get<ClientStatistics>(`${this.apiUrl}/statistics`);
   }
 
-  updateClient(updatedClient: Client): void {
-    const index = this.clients.findIndex((c) => c.id === updatedClient.id);
-    if (index !== -1) {
-      this.clients[index] = updatedClient;
-    }
-  }
-
-   deleteClient(id: number): void {
-    this.clients = this.clients.filter(
-      client => client.id !== id
+  getDashboardData(): Observable<ClientDashboardData> {
+    return this.http.get<ClientDashboardData>(
+      `${this.apiUrl}/dashboard`
     );
+  }
+
+  getClient(id: number): Observable<Client> {
+    return this.http.get<Client>(`${this.apiUrl}/${id}`);
+  }
+
+  addClient(client: CreateClientRequest): Observable<Client> {
+    return this.http.post<Client>(this.apiUrl, client);
+  }
+
+  updateClient(
+    id: number,
+    client: UpdateClientRequest
+  ): Observable<Client> {
+    return this.http.put<Client>(`${this.apiUrl}/${id}`, client);
+  }
+
+  deleteClient(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

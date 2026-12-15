@@ -26,12 +26,17 @@
     </a>
   </div>
 
+  @if (error) {
+    <div class="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-600 dark:text-red-400">
+      No se han podido cargar todos los datos del Dashboard. Comprueba tu conexión y tus permisos.
+    </div>
+  }
+
   <!-- Tarjetas de estadísticas -->
   <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
     <!-- Clientes -->
     <div class="group rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:border-cyan-500/30 dark:border-slate-800 dark:bg-slate-900">
-
       <div class="flex items-start justify-between">
         <div>
           <p class="text-sm text-slate-600 dark:text-slate-400">
@@ -39,7 +44,7 @@
           </p>
 
           <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            248
+            {{ loading ? '—' : clientTotal }}
           </p>
         </div>
 
@@ -50,7 +55,7 @@
 
       <div class="mt-5 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
         <span class="text-xs text-slate-500">
-          Base de clientes
+          {{ activeClients }} clientes activos
         </span>
 
         <a
@@ -64,7 +69,6 @@
 
     <!-- Instalaciones -->
     <div class="group rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:border-blue-500/30 dark:border-slate-800 dark:bg-slate-900">
-
       <div class="flex items-start justify-between">
         <div>
           <p class="text-sm text-slate-600 dark:text-slate-400">
@@ -72,7 +76,7 @@
           </p>
 
           <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            186
+            {{ loading ? '—' : installationTotal }}
           </p>
         </div>
 
@@ -83,7 +87,7 @@
 
       <div class="mt-5 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
         <span class="text-xs text-slate-500">
-          Total registrado
+          {{ scheduledInstallations }} programadas
         </span>
 
         <a
@@ -97,7 +101,6 @@
 
     <!-- Técnicos -->
     <div class="group rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:border-violet-500/30 dark:border-slate-800 dark:bg-slate-900">
-
       <div class="flex items-start justify-between">
         <div>
           <p class="text-sm text-slate-600 dark:text-slate-400">
@@ -105,7 +108,7 @@
           </p>
 
           <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            12
+            {{ loading ? '—' : activeTechnicians }}
           </p>
         </div>
 
@@ -115,9 +118,8 @@
       </div>
 
       <div class="mt-5 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
-        <span class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-          10 disponibles
+        <span class="text-xs text-slate-500">
+          {{ technicianTotal }} técnicos registrados
         </span>
 
         <a
@@ -131,7 +133,6 @@
 
     <!-- Incidencias -->
     <div class="group rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:border-red-500/30 dark:border-slate-800 dark:bg-slate-900">
-
       <div class="flex items-start justify-between">
         <div>
           <p class="text-sm text-slate-600 dark:text-slate-400">
@@ -139,7 +140,7 @@
           </p>
 
           <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {{ incidents.length }}
+            {{ loading ? '—' : incidentTotal }}
           </p>
         </div>
 
@@ -193,7 +194,6 @@
         </a>
       </div>
 
-      <!-- Cabecera de tabla -->
       <div class="hidden grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-slate-200 bg-slate-50 px-6 py-3 sm:grid dark:border-slate-800 dark:bg-slate-950/40">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">
           Cliente y servicio
@@ -204,81 +204,58 @@
         </span>
       </div>
 
-      <!-- Instalación 1 -->
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 p-5 transition hover:bg-slate-50 sm:px-6 dark:border-slate-800 dark:hover:bg-slate-800/30">
+      @for (installation of recentInstallations; track installation.id) {
+        <div class="flex items-center justify-between gap-4 border-b border-slate-200 p-5 transition hover:bg-slate-50 sm:px-6 dark:border-slate-800 dark:hover:bg-slate-800/30">
 
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 font-semibold text-cyan-700 dark:text-cyan-400">
-            JG
+          <div class="flex min-w-0 items-center gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 font-semibold text-cyan-700 dark:text-cyan-400">
+              {{ installation.clientName.charAt(0).toUpperCase() }}
+            </div>
+
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-slate-900 dark:text-white">
+                {{ installation.clientName }}
+              </p>
+
+              <p class="mt-1 text-xs text-slate-500">
+                {{ installation.plan }}
+              </p>
+            </div>
           </div>
 
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-slate-900 dark:text-white">
-              Juan García
-            </p>
-
-            <p class="mt-1 text-xs text-slate-500">
-              FTTH · 600 Mbps
-            </p>
-          </div>
+          <span
+            class="shrink-0 rounded-full border px-2.5 py-1.5 text-xs font-medium"
+            [class.border-emerald-500/20]="installation.status === 'Completada'"
+            [class.bg-emerald-500/10]="installation.status === 'Completada'"
+            [class.text-emerald-700]="installation.status === 'Completada'"
+            [class.dark:text-emerald-400]="installation.status === 'Completada'"
+            [class.border-amber-500/20]="installation.status === 'Programada'"
+            [class.bg-amber-500/10]="installation.status === 'Programada'"
+            [class.text-amber-700]="installation.status === 'Programada'"
+            [class.dark:text-amber-400]="installation.status === 'Programada'"
+            [class.border-blue-500/20]="installation.status === 'En curso'"
+            [class.bg-blue-500/10]="installation.status === 'En curso'"
+            [class.text-blue-700]="installation.status === 'En curso'"
+            [class.dark:text-blue-400]="installation.status === 'En curso'"
+            [class.border-slate-500/20]="installation.status === 'Cancelada'"
+            [class.bg-slate-500/10]="installation.status === 'Cancelada'"
+            [class.text-slate-600]="installation.status === 'Cancelada'"
+            [class.dark:text-slate-400]="installation.status === 'Cancelada'"
+          >
+            {{ installation.status }}
+          </span>
         </div>
-
-        <span class="shrink-0 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          Completada
-        </span>
-      </div>
-
-      <!-- Instalación 2 -->
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 p-5 transition hover:bg-slate-50 sm:px-6 dark:border-slate-800 dark:hover:bg-slate-800/30">
-
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 font-semibold text-amber-700 dark:text-amber-400">
-            ML
-          </div>
-
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-slate-900 dark:text-white">
-              María López
-            </p>
-
-            <p class="mt-1 text-xs text-slate-500">
-              FTTH · 1 Gb
-            </p>
-          </div>
+      } @empty {
+        <div class="p-8 text-center">
+          <p class="text-sm text-slate-500">
+            No hay instalaciones registradas.
+          </p>
         </div>
-
-        <span class="shrink-0 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-          Pendiente
-        </span>
-      </div>
-
-      <!-- Instalación 3 -->
-      <div class="flex items-center justify-between gap-4 p-5 transition hover:bg-slate-50 sm:px-6 dark:hover:bg-slate-800/30">
-
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 font-semibold text-blue-700 dark:text-blue-400">
-            AR
-          </div>
-
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-slate-900 dark:text-white">
-              Antonio Ruiz
-            </p>
-
-            <p class="mt-1 text-xs text-slate-500">
-              FTTH · 600 Mbps
-            </p>
-          </div>
-        </div>
-
-        <span class="shrink-0 rounded-full border border-blue-500/20 bg-blue-500/10 px-2.5 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-400">
-          En progreso
-        </span>
-      </div>
+      }
 
       <div class="border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/30">
         <p class="text-xs text-slate-500">
-          Vista de ejemplo · Datos de instalaciones pendientes de conectar al servicio
+          Datos obtenidos directamente del sistema.
         </p>
       </div>
 
@@ -303,13 +280,11 @@
         </p>
       </div>
 
-      <!-- Lista dinámica -->
       <div class="divide-y divide-slate-200 dark:divide-slate-800">
 
         @for (incident of recentIncidents; track incident.id) {
           <div class="flex gap-3 p-5">
 
-            <!-- Indicador de prioridad -->
             <div
               class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
               [class.bg-red-400]="incident.priority === 'Crítica'"
@@ -318,7 +293,6 @@
               [class.bg-slate-400]="incident.priority === 'Baja'"
             ></div>
 
-            <!-- Información -->
             <div class="min-w-0 flex-1">
               <p class="wrap-break-words text-sm font-medium text-slate-900 dark:text-white">
                 {{ incident.title }}
@@ -373,7 +347,6 @@
 
       </div>
 
-      <!-- Acceso a incidencias -->
       <div class="border-t border-slate-200 p-5 sm:p-6 dark:border-slate-800">
         <a
           routerLink="/incidencias"
@@ -397,8 +370,8 @@
       </p>
 
       <p class="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
-        Las estadísticas de clientes, instalaciones y técnicos todavía utilizan datos de ejemplo.
-        El resumen de incidencias ya está conectado al servicio de incidencias de la aplicación.
+        Las estadísticas y los listados se obtienen de la API de FiberDesk
+        y muestran información correspondiente a tu empresa.
       </p>
     </div>
   </div>
