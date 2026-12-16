@@ -1,6 +1,6 @@
-
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { User, UserRole } from '../../shared/models/user.model';
 import { AuthService } from '../../core/services/auth.service';
@@ -25,14 +25,14 @@ export class Profile implements OnInit {
   isSaving = false;
 
   passwordForm = {
-  currentPassword: '',
-  newPassword: '',
-  confirmPassword: '',
-};
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  };
 
-    isChangingPassword = false;
-    passwordError = '';
-    passwordSuccess = '';
+  isChangingPassword = false;
+  passwordError = '';
+  passwordSuccess = '';
 
   constructor(
     private authService: AuthService,
@@ -65,7 +65,7 @@ export class Profile implements OnInit {
     return name
       .split(/\s+/)
       .slice(0, 2)
-      .map(part => part.charAt(0))
+      .map((part) => part.charAt(0))
       .join('')
       .toUpperCase();
   }
@@ -126,81 +126,92 @@ export class Profile implements OnInit {
         };
       }
 
-      this.successMessage = 'Tu perfil se ha actualizado correctamente.';
+      this.successMessage =
+        'Tu perfil se ha actualizado correctamente.';
     } finally {
       this.isSaving = false;
     }
   }
 
-  
-    changeMyPassword(): void {
+  changeMyPassword(): void {
     this.passwordError = '';
     this.passwordSuccess = '';
 
     if (!this.currentUser) {
-        this.passwordError = 'No se ha encontrado tu cuenta.';
-        return;
+      this.passwordError = 'No se ha encontrado tu cuenta.';
+      return;
     }
 
-    const { currentPassword, newPassword, confirmPassword } =
-        this.passwordForm;
+    const {
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    } = this.passwordForm;
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-        this.passwordError = 'Completa los tres campos de contraseña.';
-        return;
-    }
-
-    if (!this.userService.verifyPassword(
-        this.currentUser.id,
-        currentPassword,
-    )) {
-        this.passwordError = 'La contraseña actual no es correcta.';
-        return;
+      this.passwordError =
+        'Completa los tres campos de contraseña.';
+      return;
     }
 
     if (newPassword.length < 8) {
-        this.passwordError =
+      this.passwordError =
         'La nueva contraseña debe tener al menos 8 caracteres.';
-        return;
+      return;
     }
 
     if (newPassword !== confirmPassword) {
-        this.passwordError = 'Las nuevas contraseñas no coinciden.';
-        return;
+      this.passwordError =
+        'Las nuevas contraseñas no coinciden.';
+      return;
     }
 
     if (newPassword === currentPassword) {
-        this.passwordError =
+      this.passwordError =
         'La nueva contraseña debe ser diferente de la actual.';
-        return;
+      return;
     }
 
     this.isChangingPassword = true;
 
-    try {
-        const changed = this.userService.changePassword(
-        this.currentUser.id,
-        newPassword,
-        );
-
-        if (!changed) {
-        this.passwordError = 'No se pudo cambiar la contraseña.';
-        return;
-        }
-
+    this.authService.changePassword({
+      currentPassword,
+      newPassword,
+    }).subscribe({
+      next: () => {
         this.passwordForm = {
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: '',
+          currentPassword: '',
+          newPassword: '',
+          confirmPassword: '',
         };
 
-        this.passwordSuccess = 'Tu contraseña se ha cambiado correctamente.';
-    } finally {
+        this.passwordSuccess =
+          'Tu contraseña se ha cambiado correctamente. Por seguridad, tendrás que iniciar sesión de nuevo.';
+
         this.isChangingPassword = false;
-    }
-    }
 
+        // El backend revoca los refresh tokens.
+        // Cerramos también la sesión actual en Angular.
+        this.authService.logout();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.passwordError =
+            'La contraseña actual no es correcta o la sesión ha caducado.';
+        } else if (error.status === 400) {
+          this.passwordError =
+            error.error?.message ??
+            'La nueva contraseña no cumple los requisitos.';
+        } else {
+          this.passwordError =
+            error.error?.message ??
+            'No se ha podido cambiar la contraseña. Inténtalo de nuevo.';
+        }
 
+        this.isChangingPassword = false;
+      },
+    });
+  }
 
   cancelChanges(): void {
     this.errorMessage = '';

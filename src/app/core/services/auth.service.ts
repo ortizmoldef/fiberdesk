@@ -42,6 +42,11 @@ interface CurrentUserResponse {
   permissions: string[];
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -84,6 +89,13 @@ export class AuthService {
           return throwError(() => error);
         }),
       );
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>(
+      `${this.apiUrl}/change-password`,
+      request,
+    );
   }
 
   loadCurrentUser(): Observable<User> {
