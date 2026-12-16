@@ -1,32 +1,42 @@
-
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
+import { forkJoin } from 'rxjs';
 import { Technician } from '../../shared/models/technician.model';
-import { TechnicianService } from '../../core/services/technician.service';
+import {
+  TechnicianApiService,
+  TechnicianResource,
+  CreateTechnicianRequest,
+  UpdateTechnicianRequest,
+} from '../../core/services/technician-api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Permission } from '../../shared/models/permission.model';
 
 @Component({
   selector: 'app-technicians',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DatePipe],
   templateUrl: './technicians.html',
 })
-export class Technicians {
+export class Technicians implements OnInit {
   technicians: Technician[] = [];
+  inactiveTechnicians: Technician[] = [];
 
   showForm = false;
   editing = false;
+  loading = false;
+  saving = false;
 
   validationErrors: Record<string, string> = {};
 
-  formData: Technician = this.createEmptyTechnician();
+  formData = this.createEmptyTechnician();
 
   constructor(
-    private technicianService: TechnicianService,
+    private technicianApiService: TechnicianApiService,
     private authService: AuthService,
-  ) {
+  ) {}
+
+  ngOnInit(): void {
     this.loadTechnicians();
   }
 
@@ -35,23 +45,58 @@ export class Technicians {
   }
 
   loadTechnicians(): void {
-    this.technicians = this.technicianService.getTechnicians();
+    this.loading = true;
+
+    forkJoin({
+      active: this.technicianApiService.getActiveTechnicians(),
+      inactive: this.technicianApiService.getInactiveTechnicians(),
+    }).subscribe({
+      next: ({ active, inactive }) => {
+        this.technicians = active.map(technician =>
+          this.mapTechnician(technician)
+        );
+
+        this.inactiveTechnicians = inactive.map(technician =>
+          this.mapTechnician(technician)
+        );
+
+        this.loading = false;
+      },
+      error: error => {
+        console.error('Error al cargar los técnicos:', error);
+        this.loading = false;
+        alert(error.error?.message ?? 'No se pudieron cargar los técnicos.');
+      },
+    });
   }
 
-  private createEmptyTechnician(): Technician {
+  private mapTechnician(resource: TechnicianResource): Technician {
+    return {
+      id: resource.id,
+      name: resource.name,
+      email: resource.email,
+      createdAt: resource.createdAt,
+    };
+  }
+
+  private createEmptyTechnician(): {
+    id: number;
+    name: string;
+    email: string;
+    password: string;
+    createdAt: string;
+  } {
     return {
       id: 0,
       name: '',
       email: '',
-      phone: '',
-      specialization: '',
-      status: 'Disponible',
-      installations: 0,
+      password: '',
+      createdAt: '',
     };
   }
 
   openCreateForm(): void {
-    if (!this.can('technicians.update')) return;
+    if (!this.can('technicians.create')) return;
 
     this.editing = false;
     this.formData = this.createEmptyTechnician();
@@ -62,7 +107,14 @@ export class Technicians {
   editTechnician(technician: Technician): void {
     if (!this.can('technicians.update')) return;
 
-    this.formData = { ...technician };
+    this.formData = {
+      id: technician.id,
+      name: technician.name,
+      email: technician.email,
+      password: '',
+      createdAt: technician.createdAt,
+    };
+
     this.editing = true;
     this.validationErrors = {};
     this.showForm = true;
@@ -77,109 +129,137 @@ export class Technicians {
 
     const name = this.formData.name.trim();
     const email = this.formData.email.trim();
-    const phone = this.formData.phone.trim();
-    const specialization = this.formData.specialization.trim();
+    const password = this.formData.password;
 
     if (!name) {
       errors['name'] = 'El nombre es obligatorio.';
-    } else if (name.length < 3 || name.length > 100) {
-      errors['name'] = 'El nombre debe tener entre 3 y 100 caracteres.';
+    } else if (name.length < 3 || name.length > 255) {
+      errors['name'] = 'El nombre debe tener entre 3 y 255 caracteres.';
     }
 
     if (!email) {
       errors['email'] = 'El correo electrónico es obligatorio.';
     } else if (
-      email.length > 254 ||
+      email.length > 255 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     ) {
       errors['email'] = 'Introduce un correo electrónico válido.';
     }
 
-    if (!phone) {
-      errors['phone'] = 'El teléfono es obligatorio.';
-    } else if (
-      phone.length > 20 ||
-      !/^[\d+\s().-]+$/.test(phone) ||
-      phone.replace(/\D/g, '').length < 9 ||
-      phone.replace(/\D/g, '').length > 15
-    ) {
-      errors['phone'] = 'Introduce un teléfono válido.';
-    }
-
-    if (!specialization) {
-      errors['specialization'] = 'La especialización es obligatoria.';
-    } else if (specialization.length > 100) {
-      errors['specialization'] =
-        'La especialización no puede superar los 100 caracteres.';
-    }
-
-    const validStatuses = [
-      'Disponible',
-      'Ocupado',
-      'Fuera de servicio',
-    ];
-
-    if (!validStatuses.includes(this.formData.status)) {
-      errors['status'] = 'Selecciona un estado válido.';
-    }
-
-    if (
-      !Number.isInteger(this.formData.installations) ||
-      this.formData.installations < 0
-    ) {
-      errors['installations'] =
-        'Las instalaciones deben ser un número entero igual o superior a 0.';
+    if (!this.editing) {
+      if (!password) {
+        errors['password'] = 'La contraseña es obligatoria.';
+      } else if (password.length < 8 || password.length > 255) {
+        errors['password'] =
+          'La contraseña debe tener entre 8 y 255 caracteres.';
+      }
     }
 
     this.validationErrors = errors;
-
     return Object.keys(errors).length === 0;
   }
 
   saveTechnician(): void {
-    if (!this.can('technicians.update')) return;
-
-    if (!this.validateTechnician()) return;
-
-    const technicianData: Technician = {
-      ...this.formData,
-      name: this.formData.name.trim(),
-      email: this.formData.email.trim(),
-      phone: this.formData.phone.trim(),
-      specialization: this.formData.specialization.trim(),
-      installations: Number(this.formData.installations),
-    };
+    if (this.saving || !this.validateTechnician()) return;
 
     if (this.editing) {
-      const updated = this.technicianService.updateTechnician(
-        technicianData.id,
-        technicianData,
-      );
+      if (!this.can('technicians.update')) return;
 
-      if (!updated) return;
-    } else {
-      const newTechnician: Technician = {
-        ...technicianData,
-        id: this.technicians.length > 0
-          ? Math.max(...this.technicians.map(technician => technician.id)) + 1
-          : 1,
+      const request: UpdateTechnicianRequest = {
+        name: this.formData.name.trim(),
+        email: this.formData.email.trim(),
       };
 
-      const added = this.technicianService.addTechnician(newTechnician);
-      if (!added) {
-        this.validationErrors['general'] =
-          'No se ha podido registrar el técnico. Inténtalo de nuevo.';
-        return;
-      }
+      this.saving = true;
+
+      this.technicianApiService
+        .updateTechnician(this.formData.id, request)
+        .subscribe({
+          next: () => {
+            this.saving = false;
+            this.closeForm();
+            this.loadTechnicians();
+          },
+          error: error => {
+            this.saving = false;
+            console.error('Error al actualizar el técnico:', error);
+            this.validationErrors['general'] =
+              error.error?.message ?? 'No se pudo actualizar el técnico.';
+          },
+        });
+
+      return;
     }
 
-    this.loadTechnicians();
-    this.closeForm();
+    if (!this.can('technicians.create')) return;
+
+    const request: CreateTechnicianRequest = {
+      name: this.formData.name.trim(),
+      email: this.formData.email.trim(),
+      password: this.formData.password,
+    };
+
+    this.saving = true;
+
+    this.technicianApiService.createTechnician(request).subscribe({
+      next: () => {
+        this.saving = false;
+        this.closeForm();
+        this.loadTechnicians();
+      },
+      error: error => {
+        this.saving = false;
+        console.error('Error al crear el técnico:', error);
+        this.validationErrors['general'] =
+          error.error?.message ?? 'No se pudo crear el técnico.';
+      },
+    });
+  }
+
+  deactivateTechnician(technician: Technician): void {
+    if (!this.can('technicians.delete')) return;
+
+    const confirmed = confirm(
+      `¿Seguro que quieres desactivar a ${technician.name}?`
+    );
+
+    if (!confirmed) return;
+
+    this.technicianApiService
+      .deactivateTechnician(technician.id)
+      .subscribe({
+        next: () => this.loadTechnicians(),
+        error: error => {
+          console.error('Error al desactivar el técnico:', error);
+          alert(error.error?.message ?? 'No se pudo desactivar el técnico.');
+        },
+      });
+  }
+
+  reactivateTechnician(technician: Technician): void {
+    if (!this.can('technicians.update')) return;
+
+    const confirmed = confirm(
+      `¿Quieres reactivar a ${technician.name}?`
+    );
+
+    if (!confirmed) return;
+
+    this.technicianApiService
+      .reactivateTechnician(technician.id)
+      .subscribe({
+        next: () => this.loadTechnicians(),
+        error: error => {
+          console.error('Error al reactivar el técnico:', error);
+          alert(error.error?.message ?? 'No se pudo reactivar el técnico.');
+        },
+      });
   }
 
   closeForm(): void {
     this.showForm = false;
     this.editing = false;
+    this.saving = false;
     this.validationErrors = {};
     this.formData = this.createEmptyTechnician();
   }

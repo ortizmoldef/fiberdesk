@@ -1,20 +1,17 @@
-
 <div class="space-y-6">
 
   <!-- Header -->
   <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
     <div>
       <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
         Técnicos
       </h1>
-
       <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
         Gestiona el equipo técnico de FiberDesk.
       </p>
     </div>
 
-    @if (can('technicians.update')) {
+    @if (can('technicians.create')) {
       <button
         type="button"
         (click)="openCreateForm()"
@@ -27,154 +24,187 @@
         Añadir técnico
       </button>
     }
-
   </div>
 
-  <!-- Technician cards -->
-  <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+  <!-- Loading -->
+  @if (loading) {
+    <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+      <p class="text-sm text-slate-600 dark:text-slate-400">
+        Cargando técnicos...
+      </p>
+    </div>
+  }
 
-    @for (technician of technicians; track technician.id) {
+  <!-- Active technicians -->
+  @if (!loading) {
+    <div>
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">
+          Técnicos activos
+        </h2>
+        <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          {{ technicians.length }} activos
+        </span>
+      </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+      <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        @for (technician of technicians; track technician.id) {
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
 
-        <!-- Technician header -->
-        <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-4">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-lg font-bold text-cyan-700 dark:text-cyan-400">
+                {{ technician.name.charAt(0).toUpperCase() }}
+              </div>
 
-          <div class="flex items-center gap-4">
+              <div class="min-w-0">
+                <h3 class="font-semibold text-slate-900 dark:text-white">
+                  {{ technician.name }}
+                </h3>
+                <p class="mt-1 text-xs text-slate-500">
+                  Técnico #{{ technician.id }}
+                </p>
+              </div>
 
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-lg font-bold text-cyan-700 dark:text-cyan-400">
-              {{ technician.name.charAt(0) }}
+              <span class="ml-auto shrink-0 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                Activo
+              </span>
             </div>
 
-            <div>
-              <h2 class="font-semibold text-slate-900 dark:text-white">
-                {{ technician.name }}
-              </h2>
+            <div class="mt-6 space-y-3">
+              <div>
+                <p class="text-xs text-slate-500">Correo electrónico</p>
+                <p class="mt-1 break-all text-sm text-slate-700 dark:text-slate-300">
+                  {{ technician.email }}
+                </p>
+              </div>
 
-              <p class="mt-1 text-xs text-slate-500">
-                Técnico #{{ technician.id }}
-              </p>
+              <div>
+                <p class="text-xs text-slate-500">Fecha de registro</p>
+                <p class="mt-1 text-sm text-slate-700 dark:text-slate-300">
+                  {{ technician.createdAt | date:'dd/MM/yyyy HH:mm' }}
+                </p>
+              </div>
             </div>
 
+            <div class="mt-6 flex flex-col gap-2 border-t border-slate-200 pt-5 dark:border-slate-800">
+
+              @if (can('technicians.update')) {
+                <button
+                  type="button"
+                  (click)="editTechnician(technician)"
+                  class="w-full rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-sm font-medium text-cyan-700 transition hover:bg-cyan-500/20 dark:text-cyan-400"
+                >
+                  Editar técnico
+                </button>
+              }
+
+              @if (can('technicians.delete')) {
+                <button
+                  type="button"
+                  (click)="deactivateTechnician(technician)"
+                  class="w-full rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
+                >
+                  Desactivar técnico
+                </button>
+              }
+            </div>
           </div>
-
-          <!-- Status -->
-          @if (technician.status === 'Disponible') {
-            <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              Disponible
-            </span>
-          } @else if (technician.status === 'Ocupado') {
-            <span class="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-              Ocupado
-            </span>
-          } @else {
-            <span class="rounded-full bg-red-500/10 px-3 py-1 text-xs font-medium text-red-700 dark:text-red-400">
-              Fuera de servicio
-            </span>
-          }
-
-        </div>
-
-        <!-- Technician information -->
-        <div class="mt-6 space-y-3">
-
-          <div>
-            <p class="text-xs text-slate-500">Especialización</p>
-            <p class="mt-1 text-sm text-slate-700 dark:text-slate-300">
-              {{ technician.specialization }}
+        } @empty {
+          <div class="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+            <p class="text-sm text-slate-600 dark:text-slate-400">
+              No hay técnicos activos.
             </p>
           </div>
-
-          <div>
-            <p class="text-xs text-slate-500">Email</p>
-            <p class="mt-1 break-all text-sm text-slate-700 dark:text-slate-300">
-              {{ technician.email }}
-            </p>
-          </div>
-
-          <div>
-            <p class="text-xs text-slate-500">Teléfono</p>
-            <p class="mt-1 text-sm text-slate-700 dark:text-slate-300">
-              {{ technician.phone }}
-            </p>
-          </div>
-
-        </div>
-
-        <!-- Installations statistics -->
-        <div class="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
-
-          <p class="text-xs text-slate-500">
-            Instalaciones realizadas
-          </p>
-
-          <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
-            {{ technician.installations }}
-          </p>
-
-        </div>
-
-        <!-- Edit button -->
-        @if (can('technicians.update')) {
-          <button
-            type="button"
-            (click)="editTechnician(technician)"
-            class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-sm font-medium text-cyan-700 transition hover:bg-cyan-500/20 dark:text-cyan-400"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.8"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M16.862 4.487l2.651 2.651M8 16l-1 4 4-1L19.5 10.5a2.121 2.121 0 00-3-3L8 16z"
-              />
-            </svg>
-
-            Editar técnico
-          </button>
         }
+      </div>
+    </div>
 
+    <!-- Inactive technicians -->
+    <div class="mt-8">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">
+          Técnicos inactivos
+        </h2>
+        <span class="rounded-full bg-slate-500/10 px-3 py-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+          {{ inactiveTechnicians.length }} inactivos
+        </span>
       </div>
 
-    } @empty {
+      <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        @for (technician of inactiveTechnicians; track technician.id) {
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
 
-      <div class="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
-        <p class="text-sm text-slate-600 dark:text-slate-400">
-          No hay técnicos registrados.
-        </p>
+            <div class="flex items-center gap-4">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-500/10 text-lg font-bold text-slate-600 dark:text-slate-400">
+                {{ technician.name.charAt(0).toUpperCase() }}
+              </div>
+
+              <div class="min-w-0">
+                <h3 class="font-semibold text-slate-900 dark:text-white">
+                  {{ technician.name }}
+                </h3>
+                <p class="mt-1 text-xs text-slate-500">
+                  Técnico #{{ technician.id }}
+                </p>
+              </div>
+
+              <span class="ml-auto shrink-0 rounded-full bg-red-500/10 px-3 py-1 text-xs font-medium text-red-600 dark:text-red-400">
+                Inactivo
+              </span>
+            </div>
+
+            <div class="mt-6 space-y-3">
+              <div>
+                <p class="text-xs text-slate-500">Correo electrónico</p>
+                <p class="mt-1 break-all text-sm text-slate-700 dark:text-slate-300">
+                  {{ technician.email }}
+                </p>
+              </div>
+
+              <div>
+                <p class="text-xs text-slate-500">Fecha de registro</p>
+                <p class="mt-1 text-sm text-slate-700 dark:text-slate-300">
+                  {{ technician.createdAt | date:'dd/MM/yyyy HH:mm' }}
+                </p>
+              </div>
+            </div>
+
+            @if (can('technicians.update')) {
+              <button
+                type="button"
+                (click)="reactivateTechnician(technician)"
+                class="mt-6 w-full rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-medium text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+              >
+                Reactivar técnico
+              </button>
+            }
+          </div>
+        } @empty {
+          <div class="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+            <p class="text-sm text-slate-600 dark:text-slate-400">
+              No hay técnicos inactivos.
+            </p>
+          </div>
+        }
       </div>
-
-    }
-
-  </div>
+    </div>
+  }
 
   <!-- Create / Edit modal -->
   @if (showForm) {
-
     <div
       class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
       (click)="closeForm()"
     >
-
       <div
         class="my-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
         (click)="$event.stopPropagation()"
       >
-
-        <!-- Modal header -->
         <div class="mb-6 flex items-start justify-between gap-4">
-
           <div>
             <h2 class="text-xl font-bold text-slate-900 dark:text-white">
               {{ editing ? 'Editar técnico' : 'Añadir técnico' }}
             </h2>
-
             <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {{
                 editing
@@ -190,33 +220,18 @@
             class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
             aria-label="Cerrar formulario"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M6 18L18 6M6 6l12 12"
-              />
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5"
+              fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-
         </div>
 
-        <!-- Form -->
         <form
-          #technicianForm="ngForm"
           (ngSubmit)="saveTechnician()"
           novalidate
           class="space-y-4"
         >
-
-          <!-- General error -->
           @if (validationErrors['general']) {
             <p
               class="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
@@ -229,9 +244,8 @@
           <!-- Name -->
           <div>
             <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Nombre completo <span class="text-red-500 dark:text-red-400">*</span>
+              Nombre completo <span class="text-red-500">*</span>
             </label>
-
             <input
               type="text"
               name="name"
@@ -239,13 +253,12 @@
               (ngModelChange)="clearValidationError('name')"
               required
               minlength="3"
-              maxlength="100"
+              maxlength="255"
               [class.border-red-500]="validationErrors['name']"
               [attr.aria-invalid]="!!validationErrors['name']"
-              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               placeholder="Nombre del técnico"
             />
-
             @if (validationErrors['name']) {
               <p class="mt-1 text-xs text-red-600 dark:text-red-400">
                 {{ validationErrors['name'] }}
@@ -256,9 +269,8 @@
           <!-- Email -->
           <div>
             <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Correo electrónico <span class="text-red-500 dark:text-red-400">*</span>
+              Correo electrónico <span class="text-red-500">*</span>
             </label>
-
             <input
               type="email"
               name="email"
@@ -266,13 +278,12 @@
               (ngModelChange)="clearValidationError('email')"
               required
               email
-              maxlength="254"
+              maxlength="255"
               [class.border-red-500]="validationErrors['email']"
               [attr.aria-invalid]="!!validationErrors['email']"
-              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               placeholder="tecnico@fiberdesk.com"
             />
-
             @if (validationErrors['email']) {
               <p class="mt-1 text-xs text-red-600 dark:text-red-400">
                 {{ validationErrors['email'] }}
@@ -280,114 +291,35 @@
             }
           </div>
 
-          <!-- Phone -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Teléfono <span class="text-red-500 dark:text-red-400">*</span>
-            </label>
+          <!-- Password: create only -->
+          @if (!editing) {
+            <div>
+              <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Contraseña <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="password"
+                name="password"
+                [(ngModel)]="formData.password"
+                (ngModelChange)="clearValidationError('password')"
+                required
+                minlength="8"
+                maxlength="255"
+                autocomplete="new-password"
+                [class.border-red-500]="validationErrors['password']"
+                [attr.aria-invalid]="!!validationErrors['password']"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                placeholder="Mínimo 8 caracteres"
+              />
+              @if (validationErrors['password']) {
+                <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                  {{ validationErrors['password'] }}
+                </p>
+              }
+            </div>
+          }
 
-            <input
-              type="tel"
-              name="phone"
-              [(ngModel)]="formData.phone"
-              (ngModelChange)="clearValidationError('phone')"
-              required
-              maxlength="20"
-              [class.border-red-500]="validationErrors['phone']"
-              [attr.aria-invalid]="!!validationErrors['phone']"
-              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600"
-              placeholder="600 111 222"
-            />
-
-            @if (validationErrors['phone']) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-                {{ validationErrors['phone'] }}
-              </p>
-            }
-          </div>
-
-          <!-- Specialization -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Especialización <span class="text-red-500 dark:text-red-400">*</span>
-            </label>
-
-            <input
-              type="text"
-              name="specialization"
-              [(ngModel)]="formData.specialization"
-              (ngModelChange)="clearValidationError('specialization')"
-              required
-              maxlength="100"
-              [class.border-red-500]="validationErrors['specialization']"
-              [attr.aria-invalid]="!!validationErrors['specialization']"
-              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-600"
-              placeholder="Instalaciones FTTH"
-            />
-
-            @if (validationErrors['specialization']) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-                {{ validationErrors['specialization'] }}
-              </p>
-            }
-          </div>
-
-          <!-- Status -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Estado <span class="text-red-500 dark:text-red-400">*</span>
-            </label>
-
-            <select
-              name="status"
-              [(ngModel)]="formData.status"
-              (ngModelChange)="clearValidationError('status')"
-              required
-              [class.border-red-500]="validationErrors['status']"
-              [attr.aria-invalid]="!!validationErrors['status']"
-              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-            >
-              <option value="Disponible">Disponible</option>
-              <option value="Ocupado">Ocupado</option>
-              <option value="Fuera de servicio">Fuera de servicio</option>
-            </select>
-
-            @if (validationErrors['status']) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-                {{ validationErrors['status'] }}
-              </p>
-            }
-          </div>
-
-          <!-- Installations -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Instalaciones realizadas <span class="text-red-500 dark:text-red-400">*</span>
-            </label>
-
-            <input
-              type="number"
-              name="installations"
-              [(ngModel)]="formData.installations"
-              (ngModelChange)="clearValidationError('installations')"
-              required
-              min="0"
-              step="1"
-              [class.border-red-500]="validationErrors['installations']"
-              [attr.aria-invalid]="!!validationErrors['installations']"
-              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-            />
-
-            @if (validationErrors['installations']) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-                {{ validationErrors['installations'] }}
-              </p>
-            }
-          </div>
-
-          <!-- Actions -->
           <div class="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
-
             <button
               type="button"
               (click)="closeForm()"
@@ -398,19 +330,21 @@
 
             <button
               type="submit"
-              class="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400"
+              [disabled]="saving"
+              class="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {{ editing ? 'Guardar cambios' : 'Crear técnico' }}
+              {{
+                saving
+                  ? 'Guardando...'
+                  : editing
+                    ? 'Guardar cambios'
+                    : 'Crear técnico'
+              }}
             </button>
-
           </div>
-
         </form>
-
       </div>
-
     </div>
-
   }
 
 </div>
