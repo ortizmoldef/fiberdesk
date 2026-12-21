@@ -1,32 +1,27 @@
 # ◈ FiberDesk
 
-### Network Management System
+### Gestión de clientes, instalaciones, técnicos e incidencias para operadores de fibra óptica
 
-**FiberDesk** es una aplicación web de gestión administrativa diseñada para empresas de telecomunicaciones y proveedores de servicios de fibra óptica.
+**FiberDesk** es una aplicación web full stack para empresas de telecomunicaciones. Centraliza en un solo panel la gestión de clientes, la planificación de instalaciones, el equipo técnico y el seguimiento de incidencias.
 
-Su objetivo es centralizar y simplificar la gestión de clientes, instalaciones, técnicos e incidencias desde una interfaz moderna, intuitiva y adaptable.
+Este repositorio contiene el **frontend en Angular**. La API REST en Spring Boot está en **[fiberdeskapi](https://github.com/ortizmoldef/fiberdeskapi)**.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Angular-Standalone-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular">
-  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Angular-21-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular 21">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+  <img src="https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4">
+  <img src="https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
+  <img src="https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8">
 </p>
 
+<!-- Cuando publiques la demo, descomenta estas líneas:
+<p align="center">
+  <a href="https://TU-DEMO.netlify.app"><strong>🔗 Ver demo online</strong></a>
+</p>
+-->
+
 ---
-
-## ✨ Características principales
-
-- **Dashboard:** panel principal con indicadores y resumen general de la actividad.
-- **Gestión de clientes:** administración de información, planes y estados de clientes.
-- **Gestión de instalaciones:** seguimiento de instalaciones y sus estados.
-- **Gestión de técnicos:** administración de técnicos, especialidades y disponibilidad.
-- **Gestión de incidencias:** creación, seguimiento, edición y resolución de incidencias.
-- **Gestión de usuarios:** administración de cuentas y asignación de roles.
-- **Sistema de permisos:** control de funcionalidades según el rol del usuario.
-- **Perfil personal:** consulta y modificación de información personal y contraseña.
-- **Configuración:** preferencias operativas, apariencia, registro de actividad e información del sistema.
-- **Modo claro y oscuro:** interfaz adaptable con preferencia de tema guardada.
-- **Diseño responsive:** interfaz adaptada a diferentes tamaños de pantalla.
 
 ## 🖥️ Capturas de pantalla
 
@@ -40,7 +35,7 @@ Su objetivo es centralizar y simplificar la gestión de clientes, instalaciones,
       <img src="https://github.com/user-attachments/assets/0d2c0a4a-4e5c-4c04-bf5b-df8c80902e12" width="100%" alt="Dashboard">
     </td>
     <td width="50%">
-      <img src="https://github.com/user-attachments/assets/f877979c-0620-4449-88f2-3ad735bcd537" width="100%" alt="Clientes"/>
+      <img src="https://github.com/user-attachments/assets/f877979c-0620-4449-88f2-3ad735bcd537" width="100%" alt="Gestión de clientes">
     </td>
   </tr>
   <tr>
@@ -49,157 +44,87 @@ Su objetivo es centralizar y simplificar la gestión de clientes, instalaciones,
   </tr>
   <tr>
     <td width="50%">
-      <img src="https://github.com/user-attachments/assets/cada636a-9eef-4aa9-a3aa-1b5a177b48ea" width="100%" alt="Modo Oscuro"/>
+      <img src="https://github.com/user-attachments/assets/cada636a-9eef-4aa9-a3aa-1b5a177b48ea" width="100%" alt="Modo oscuro">
     </td>
     <td width="50%">
-      <img src="https://github.com/user-attachments/assets/9b40701c-11a7-4cf3-9269-2f6670ccd2be" width="100%" alt="Modo Claro"/>
+      <img src="https://github.com/user-attachments/assets/9b40701c-11a7-4cf3-9269-2f6670ccd2be" width="100%" alt="Modo claro">
     </td>
   </tr>
 </table>
 
-## 🔐 Roles y permisos
+## ✨ Funcionalidades
 
-FiberDesk incorpora un sistema de control de acceso basado en tres roles:
+- **Dashboard:** indicadores de clientes, instalaciones, técnicos e incidencias.
+- **Clientes:** alta, edición, búsqueda, papelera y restauración.
+- **Instalaciones:** programación, asignación de técnico y seguimiento por estados.
+- **Técnicos:** alta, edición, desactivación y reactivación.
+- **Incidencias:** prioridades, estados, asignación y resolución.
+- **Usuarios y roles:** administración de cuentas con tres roles (Administrador, Supervisor y Técnico).
+- **Perfil:** datos personales y cambio de contraseña verificando la actual.
+- **Configuración:** datos de la empresa, preferencias y registro de actividad.
+- **Modo claro y oscuro** con preferencia guardada, y **diseño responsive**.
 
-| Rol | Descripción |
+## 🧠 Decisiones técnicas
+
+- **Autenticación con JWT y tokens de renovación.** El token de acceso dura poco. El de renovación cambia en cada uso, se guarda cifrado con hash y caduca por inactividad.
+- **Multiempresa.** La empresa se obtiene del token, nunca de la petición, y todas las consultas se filtran por ella. Una empresa no puede ver datos de otra.
+- **Control de acceso por permisos.** Cada endpoint comprueba un permiso concreto (`clients.view`, `incidents.update`…). En Angular, un guard y la interfaz ocultan lo que el rol no puede usar.
+- **Auditoría.** Cada creación, cambio o borrado registra quién lo hizo y los valores de antes y después.
+- **Borrado lógico.** Clientes, instalaciones e incidencias van a una papelera y se pueden restaurar.
+- **Frontend modular.** Componentes standalone de Angular organizados por funcionalidad, con un interceptor HTTP que añade el token a cada petición.
+
+## 🛠️ Tecnologías
+
+| Capa | Tecnologías |
 |---|---|
-| Administrador | Acceso completo a la aplicación y gestión de usuarios. |
-| Supervisor | Supervisión y gestión de las operaciones. |
-| Técnico | Acceso a las funcionalidades relacionadas con su trabajo. |
+| Frontend | Angular 21 (standalone), TypeScript 5.9, Tailwind CSS 4, RxJS |
+| Backend | Java 21, Spring Boot 4, Spring Security, Spring Data JPA, Jakarta Validation |
+| Seguridad | JWT, tokens de renovación con rotación, BCrypt |
+| Base de datos | MySQL 8 |
 
-Los permisos determinan qué apartados y acciones están disponibles para cada usuario.
-
-## 🛠️ Tecnologías utilizadas
-
-| Tecnología | Uso |
-|---|---|
-| Angular | Framework principal |
-| TypeScript | Lenguaje de programación |
-| Tailwind CSS | Diseño y estilos |
-| HTML5 | Estructura de la aplicación |
-| CSS3 | Estilos y personalización |
-| LocalStorage | Almacenamiento local de preferencias y datos de desarrollo |
-| Git y GitHub | Control de versiones |
-
-## 📁 Estructura del proyecto
+## 📁 Estructura del frontend
 
 ```text
-src/
-└── app/
-    ├── core/
-    │   ├── guards/
-    │   ├── interceptors/
-    │   └── services/
-    │
-    ├── shared/
-    │   ├── components/
-    │   └── models/
-    │
-    ├── features/
-    │   ├── dashboard/
-    │   ├── clients/
-    │   ├── installations/
-    │   ├── technicians/
-    │   ├── incidents/
-    │   ├── users/
-    │   ├── profile/
-    │   ├── configuration/
-    │   └── login/
-    │
-    └── routes/
-        └── app.routes.ts
+src/app/
+├── core/          # guards, interceptores y servicios de acceso a la API
+├── shared/        # componentes reutilizables y modelos
+├── features/      # una carpeta por pantalla: dashboard, clients, installations,
+│                  # technicians, incidents, users, profile, configuration, login
+└── routes/        # definición de rutas
 ```
 
-La aplicación utiliza una arquitectura modular basada en componentes standalone de Angular, separando funcionalidades, servicios, modelos y componentes compartidos.
+## 🚀 Puesta en marcha
 
-## 🚀 Instalación y ejecución
+### Requisitos
 
-### Requisitos previos
+- Node.js y npm
+- La API [fiberdeskapi](https://github.com/ortizmoldef/fiberdeskapi) en marcha (por defecto en `http://localhost:8080`)
 
-- Node.js
-- npm
-- Angular CLI
-
-### 1. Clonar el repositorio
+### Pasos
 
 ```bash
 git clone https://github.com/ortizmoldef/fiberdesk.git
-```
-
-### 2. Acceder al proyecto
-
-```bash
 cd fiberdesk
-```
-
-### 3. Instalar dependencias
-
-```bash
 npm install
-```
-
-### 4. Iniciar el servidor de desarrollo
-
-```bash
 npm start
 ```
 
-También puedes utilizar:
+Abre `http://localhost:4200` en el navegador.
 
-```bash
-ng serve
-```
-
-### 5. Abrir la aplicación
-
-Accede desde el navegador a:
-
-```text
-http://localhost:4200
-```
-
-## 🎨 Diseño e interfaz
-
-FiberDesk apuesta por una interfaz moderna basada en:
-
-- Diseño oscuro con tonalidades Slate.
-- Acentos en color Cyan.
-- Alternancia entre tema claro y oscuro.
-- Tarjetas con bordes suaves y esquinas redondeadas.
-- Tablas y formularios organizados.
-- Navegación lateral para acceder rápidamente a los módulos.
+La URL de la API se configura en `src/environments/environment.ts`.
 
 ## 🗺️ Próximas mejoras
 
-El proyecto continúa en desarrollo. Entre los objetivos previstos se encuentran:
-
-- [ ] Implementar backend y API REST.
-- [ ] Integrar una base de datos.
-- [ ] Implementar autenticación real y segura.
-- [ ] Conectar los módulos con datos persistentes.
-- [ ] Completar el registro de actividad.
-- [ ] Aplicar las preferencias operativas a todas las tablas.
-- [ ] Incorporar pruebas automatizadas.
-- [ ] Mejorar la monitorización del sistema.
+- [ ] Pruebas automatizadas de autenticación, permisos y aislamiento entre empresas.
+- [ ] Demo online con datos de ejemplo.
+- [ ] Limitar los intentos de inicio de sesión.
+- [ ] Partes de trabajo desde el móvil: fotos, firma del cliente y PDF.
+- [ ] Configuración de producción y despliegue.
 
 ## 👨‍💻 Autor
 
-**Fernando Ortiz Molde**
-
-Desarrollador web interesado en la creación de aplicaciones, el desarrollo de software y las nuevas tecnologías.
+**Fernando Ortiz Molde** — Desarrollador full stack (Java · Spring Boot · Angular)
 
 - GitHub: [@ortizmoldef](https://github.com/ortizmoldef)
 - LinkedIn: [Fernando Ortiz Molde](https://www.linkedin.com/in/fernando-ortiz-molde-25b9b7177/)
 - Email: [ortizmoldef@gmail.com](mailto:ortizmoldef@gmail.com)
-
----
-
-<p align="center">
-  Desarrollado con dedicación por <strong>Fernando Ortiz Molde</strong>.
-  <br>
-  ◈ FiberDesk · Network Management
-</p>
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
